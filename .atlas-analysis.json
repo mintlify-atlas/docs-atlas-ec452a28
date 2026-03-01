@@ -1,0 +1,124 @@
+{
+  "projectType": "saas",
+  "projectName": "Opinix Trade",
+  "projectDescription": "A real-time opinion trading platform where users can place bets on events in prediction markets.",
+  "theme": "aspen",
+  "primaryColor": "#2563eb",
+  "lightColor": "#3b82f6",
+  "darkColor": "#1e40af",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "introduction",
+              "features"
+            ]
+          },
+          {
+            "group": "Getting Started",
+            "pages": [
+              "getting-started/quickstart",
+              "getting-started/authentication",
+              "getting-started/wallet-setup"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/trading",
+              "features/portfolio",
+              "features/events",
+              "features/payments"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Architecture",
+        "groups": [
+          {
+            "group": "System Design",
+            "pages": [
+              "architecture/overview",
+              "architecture/components"
+            ]
+          },
+          {
+            "group": "Core Systems",
+            "pages": [
+              "architecture/order-matching",
+              "architecture/websocket",
+              "architecture/queue-system"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "REST API",
+            "pages": [
+              "api/overview",
+              "api/events",
+              "api/orders"
+            ]
+          },
+          {
+            "group": "WebSocket",
+            "pages": [
+              "api/websocket/overview",
+              "api/websocket/events"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Development",
+        "groups": [
+          {
+            "group": "Setup",
+            "pages": [
+              "development/setup",
+              "development/environment",
+              "development/docker"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "development/deployment",
+              "development/monitoring"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "development/contributing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Real-time order book updates via WebSocket",
+    "Dynamic order matching engine",
+    "Portfolio management with P&L tracking",
+    "Secure payment integration with Cashfree",
+    "Event-based prediction markets",
+    "Asynchronous order processing with queue system"
+  ],
+  "publicApiSurface": [
+    "POST /events/create - Create new trading event",
+    "GET /events/tradeSummary - Get trade summary for events",
+    "POST /order/initiate - Place new order",
+    "WebSocket: depth updates - Real-time order book depth",
+    "WebSocket: trade events - Live trade notifications",
+    "WebSocket: ticker updates - Price updates"
+  ]
+}

@@ -1,0 +1,618 @@
+---
+title: 'Contributing Guide'
+description: 'Learn how to contribute to Opinix Trade'
+icon: 'code-pull-request'
+---
+
+## Welcome Contributors!
+
+We welcome contributions to Opinix Trade! Whether you're fixing bugs, adding features, improving documentation, or suggesting ideas, your help is appreciated.
+
+<Info>
+  This project is a real-time opinion trading platform where users can place bets on different events, similar to prediction markets.
+</Info>
+
+<a href="https://github.com/Praashh/opinix-trade/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=praashh/opinix-trade&max=400&columns=20" />
+</a>
+
+## Getting Started
+
+<Steps>
+  <Step title="Fork the repository">
+    Fork [Opinix Trade](https://github.com/Praashh/opinix-trade) on GitHub to your account.
+  </Step>
+
+  <Step title="Clone your fork">
+    ```bash
+    git clone https://github.com/YOUR_USERNAME/opinix-trade.git
+    cd opinix-trade
+    ```
+  </Step>
+
+  <Step title="Set up development environment">
+    Follow the [Development Setup](/development/setup) guide to configure your local environment.
+
+    <Accordion title="Quick setup commands">
+      ```bash
+      # Start infrastructure
+      docker-compose up -d
+
+      # Install dependencies
+      npm install
+
+      # Set up environment variables
+      cp packages/db/.env.example packages/db/.env
+      cp apps/client/.env.example apps/client/.env
+      cp packages/order-queue/.env.example packages/order-queue/.env
+
+      # Generate Prisma client
+      cd packages/db && npx prisma generate
+
+      # Run migrations
+      npx prisma migrate dev
+
+      # Build project
+      npm run build
+
+      # Start development servers
+      npm run dev
+      ```
+    </Accordion>
+  </Step>
+
+  <Step title="Create a branch">
+    Create a feature branch for your changes:
+
+    ```bash
+    git checkout -b feature/your-feature-name
+    ```
+
+    **Branch naming conventions:**
+    - `feature/` - New features
+    - `fix/` - Bug fixes
+    - `docs/` - Documentation updates
+    - `refactor/` - Code refactoring
+    - `test/` - Adding tests
+    - `chore/` - Maintenance tasks
+  </Step>
+</Steps>
+
+## Development Workflow
+
+<Tabs>
+  <Tab title="Making Changes">
+    <Steps>
+      <Step title="Write code">
+        Make your changes following the project's code style.
+      </Step>
+
+      <Step title="Test locally">
+        Ensure your changes work as expected:
+
+        ```bash
+        # Start all services
+        npm run dev
+
+        # Test specific service
+        cd apps/client && npm run dev
+        cd apps/server && npm run dev
+        ```
+      </Step>
+
+      <Step title="Lint your code">
+        Run linting to check for code style issues:
+
+        ```bash
+        npm run lint
+        ```
+
+        Fix any linting errors before committing.
+      </Step>
+
+      <Step title="Format code">
+        Format your code with Prettier:
+
+        ```bash
+        npm run format
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Commit Guidelines">
+    Follow conventional commit messages:
+
+    ```
+    type(scope): subject
+
+    body
+
+    footer
+    ```
+
+    **Types:**
+    - `feat` - New feature
+    - `fix` - Bug fix
+    - `docs` - Documentation changes
+    - `style` - Code style changes (formatting)
+    - `refactor` - Code refactoring
+    - `test` - Adding tests
+    - `chore` - Maintenance tasks
+    - `perf` - Performance improvements
+
+    **Examples:**
+    ```bash
+    git commit -m "feat(orders): add limit order support"
+    git commit -m "fix(auth): resolve token expiration issue"
+    git commit -m "docs(api): update order placement endpoint"
+    git commit -m "refactor(engine): optimize matching algorithm"
+    ```
+
+    <Note>
+      Keep commits atomic and focused on a single change.
+    </Note>
+  </Tab>
+
+  <Tab title="Pull Requests">
+    <Steps>
+      <Step title="Push changes">
+        ```bash
+        git push origin feature/your-feature-name
+        ```
+      </Step>
+
+      <Step title="Create Pull Request">
+        1. Go to your fork on GitHub
+        2. Click "Compare & pull request"
+        3. Fill out the PR template
+        4. Link related issues
+      </Step>
+
+      <Step title="PR Description">
+        Write a clear PR description:
+
+        ```markdown
+        ## Description
+        Brief description of changes
+
+        ## Type of Change
+        - [ ] Bug fix
+        - [ ] New feature
+        - [ ] Breaking change
+        - [ ] Documentation update
+
+        ## Testing
+        How was this tested?
+
+        ## Checklist
+        - [ ] Code follows project style
+        - [ ] Self-review completed
+        - [ ] Comments added for complex code
+        - [ ] Documentation updated
+        - [ ] No new warnings
+        - [ ] Tests added/updated
+        ```
+      </Step>
+
+      <Step title="Review Process">
+        - Wait for maintainer review
+        - Address feedback
+        - Make requested changes
+        - Push updates to same branch
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Code Style Guidelines
+
+<AccordionGroup>
+  <Accordion title="TypeScript" icon="code">
+    **General Rules:**
+    - Use TypeScript for all new code
+    - Avoid `any` type - use proper types
+    - Use interfaces for object shapes
+    - Export types when shared across files
+
+    ```typescript
+    // Good
+    interface Order {
+      id: string;
+      userId: string;
+      eventId: string;
+      quantity: number;
+      price: number;
+      side: 'YES' | 'NO';
+    }
+
+    async function placeOrder(order: Order): Promise<Order> {
+      // Implementation
+    }
+
+    // Bad
+    async function placeOrder(order: any) {
+      // Implementation
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Naming Conventions" icon="tag">
+    **Variables & Functions:**
+    - Use camelCase
+    - Descriptive names
+    - Boolean variables start with `is`, `has`, `should`
+
+    ```typescript
+    // Good
+    const orderQueue = new Queue();
+    const isOrderValid = validateOrder(order);
+    const hasPermission = checkPermission(user);
+
+    // Bad
+    const q = new Queue();
+    const valid = validateOrder(order);
+    const perm = checkPermission(user);
+    ```
+
+    **Classes & Interfaces:**
+    - Use PascalCase
+    - Interfaces don't need `I` prefix
+
+    ```typescript
+    // Good
+    class OrderMatchingEngine {}
+    interface User {}
+
+    // Avoid
+    class order_matching_engine {}
+    interface IUser {}
+    ```
+
+    **Constants:**
+    - Use UPPER_SNAKE_CASE for true constants
+
+    ```typescript
+    const MAX_ORDER_SIZE = 1000;
+    const DEFAULT_CACHE_TTL = 60;
+    ```
+  </Accordion>
+
+  <Accordion title="File Organization" icon="folder">
+    **File naming:**
+    - Use kebab-case for files: `order-matching.ts`
+    - Use PascalCase for component files: `OrderBook.tsx`
+
+    **Project structure:**
+    ```
+    apps/
+      client/          # Next.js frontend
+      server/          # Express backend
+    packages/
+      db/              # Database & Prisma
+      order-queue/     # Order queue logic
+      types/           # Shared types
+      zod/             # Validation schemas
+      logger/          # Logging utility
+    services/
+      engine/          # Matching engine
+      wss/             # WebSocket server
+    ```
+  </Accordion>
+
+  <Accordion title="Error Handling" icon="triangle-exclamation">
+    Always handle errors properly:
+
+    ```typescript
+    // Good - Proper error handling
+    try {
+      const order = await placeOrder(orderData);
+      logger.info('Order placed', { orderId: order.id });
+      return order;
+    } catch (error) {
+      logger.error('Failed to place order', { 
+        error: error.message, 
+        stack: error.stack,
+        orderData 
+      });
+      throw new Error('Order placement failed');
+    }
+
+    // Bad - Silent failure
+    try {
+      await placeOrder(orderData);
+    } catch (error) {
+      // Silent
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Async/Await" icon="clock">
+    Prefer async/await over promises:
+
+    ```typescript
+    // Good
+    async function getUserOrders(userId: string) {
+      const user = await prisma.user.findUnique({ 
+        where: { id: userId } 
+      });
+      
+      if (!user) throw new Error('User not found');
+      
+      return prisma.order.findMany({ 
+        where: { userId } 
+      });
+    }
+
+    // Avoid
+    function getUserOrders(userId: string) {
+      return prisma.user.findUnique({ where: { id: userId } })
+        .then(user => {
+          if (!user) throw new Error('User not found');
+          return prisma.order.findMany({ where: { userId } });
+        });
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Areas to Contribute
+
+<CardGroup cols={2}>
+  <Card title="Core Features" icon="star">
+    - Portfolio management improvements
+    - Advanced order types (stop-loss, etc.)
+    - Social features (leaderboards, etc.)
+    - Analytics dashboard
+  </Card>
+
+  <Card title="Performance" icon="gauge-high">
+    - Order matching optimization
+    - Database query optimization
+    - Caching improvements
+    - WebSocket efficiency
+  </Card>
+
+  <Card title="Testing" icon="vial">
+    - Unit tests
+    - Integration tests
+    - E2E tests
+    - Load testing
+  </Card>
+
+  <Card title="Documentation" icon="book">
+    - API documentation
+    - Architecture guides
+    - Tutorial content
+    - Code comments
+  </Card>
+
+  <Card title="UI/UX" icon="paintbrush">
+    - Design improvements
+    - Mobile responsiveness
+    - Accessibility
+    - Dark mode enhancements
+  </Card>
+
+  <Card title="DevOps" icon="gears">
+    - CI/CD improvements
+    - Docker optimization
+    - Monitoring setup
+    - Deployment automation
+  </Card>
+</CardGroup>
+
+## Project Architecture
+
+<Accordion title="System Architecture">
+  Understanding the architecture helps you contribute effectively:
+
+  **Flow:**
+  1. **Client** - User places order via Next.js frontend
+  2. **Backend (Server)** - Validates and accepts order
+  3. **Queue** - Order added to Redis queue (BullMQ)
+  4. **Worker (Engine)** - Processes order from queue
+  5. **Matching Logic** - Updates order book with matching
+  6. **WebSocket** - Broadcasts updates to all clients
+  7. **Database** - Persists state to PostgreSQL
+
+  **Key Components:**
+  - **Order Book**: In-memory structure for fast matching
+  - **Queue**: Asynchronous order processing
+  - **WebSocket**: Real-time updates
+  - **Database**: Source of truth for all data
+
+  See the [Architecture Overview](/architecture/overview) for detailed diagrams.
+</Accordion>
+
+## Monorepo Structure
+
+<AccordionGroup>
+  <Accordion title="apps/ - Applications">
+    **client/** - Next.js frontend
+    - React components
+    - NextAuth authentication
+    - Real-time WebSocket integration
+    - TanStack Query for data fetching
+
+    **server/** - Express backend API
+    - REST endpoints
+    - JWT authentication
+    - Order management
+    - Event management
+  </Accordion>
+
+  <Accordion title="packages/ - Shared Packages">
+    **db/** - Database layer
+    - Prisma schema
+    - Database client
+    - Migrations
+
+    **order-queue/** - Queue management
+    - BullMQ integration
+    - Redis connection
+    - Worker logic
+
+    **types/** - Shared TypeScript types
+
+    **zod/** - Validation schemas
+
+    **logger/** - Logging utility
+  </Accordion>
+
+  <Accordion title="services/ - Background Services">
+    **engine/** - Order matching engine
+    - Core matching algorithm
+    - Order book management
+    - Price calculation
+
+    **wss/** - WebSocket server
+    - Real-time connections
+    - Message broadcasting
+    - Redis pub/sub
+  </Accordion>
+</AccordionGroup>
+
+## Testing
+
+<Tabs>
+  <Tab title="Writing Tests">
+    Add tests for new features:
+
+    ```typescript
+    // Example test structure
+    import { describe, it, expect } from 'vitest';
+    import { placeOrder } from './orders';
+
+    describe('Order Placement', () => {
+      it('should place a valid order', async () => {
+        const order = {
+          userId: 'user123',
+          eventId: 'event456',
+          side: 'YES',
+          quantity: 10,
+          price: 5.5
+        };
+
+        const result = await placeOrder(order);
+
+        expect(result).toBeDefined();
+        expect(result.id).toBeTruthy();
+        expect(result.userId).toBe(order.userId);
+      });
+
+      it('should reject invalid order', async () => {
+        const order = {
+          userId: 'user123',
+          eventId: 'event456',
+          side: 'INVALID',
+          quantity: -10,
+          price: 0
+        };
+
+        await expect(placeOrder(order)).rejects.toThrow();
+      });
+    });
+    ```
+  </Tab>
+
+  <Tab title="Running Tests">
+    ```bash
+    # Run all tests (when test script exists)
+    npm test
+
+    # Run tests for specific package
+    cd packages/db && npm test
+
+    # Run with coverage
+    npm test -- --coverage
+
+    # Watch mode
+    npm test -- --watch
+    ```
+  </Tab>
+</Tabs>
+
+## Database Changes
+
+When modifying the database schema:
+
+<Steps>
+  <Step title="Update Prisma schema">
+    Edit `packages/db/prisma/schema.prisma`:
+
+    ```prisma
+    model NewModel {
+      id        String   @id @default(cuid())
+      field     String
+      createdAt DateTime @default(now())
+      updatedAt DateTime @updatedAt
+    }
+    ```
+  </Step>
+
+  <Step title="Create migration">
+    ```bash
+    cd packages/db
+    npx prisma migrate dev --name add_new_model
+    ```
+  </Step>
+
+  <Step title="Generate Prisma client">
+    ```bash
+    npx prisma generate
+    ```
+  </Step>
+
+  <Step title="Update application code">
+    Use the new schema in your application code.
+  </Step>
+</Steps>
+
+## Getting Help
+
+<CardGroup cols={2}>
+  <Card title="GitHub Issues" icon="github" href="https://github.com/Praashh/opinix-trade/issues">
+    Browse existing issues or create a new one
+  </Card>
+
+  <Card title="Discussions" icon="comments" href="https://github.com/Praashh/opinix-trade/discussions">
+    Ask questions and discuss ideas
+  </Card>
+
+  <Card title="Documentation" icon="book" href="/introduction">
+    Read the full documentation
+  </Card>
+
+  <Card title="Code of Conduct" icon="handshake">
+    Be respectful and inclusive
+  </Card>
+</CardGroup>
+
+## Recognition
+
+All contributors are recognized in:
+- README.md contributors section
+- GitHub contributor graph
+- Release notes for significant contributions
+
+<Note>
+  We value all contributions, no matter how small. Every improvement helps make Opinix Trade better!
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Development Setup" icon="code" href="/development/setup">
+    Set up your development environment
+  </Card>
+  <Card title="Architecture" icon="sitemap" href="/architecture/overview">
+    Understand the system architecture
+  </Card>
+  <Card title="API Reference" icon="book" href="/api/overview">
+    Explore the API documentation
+  </Card>
+  <Card title="GitHub Repository" icon="github" href="https://github.com/Praashh/opinix-trade">
+    View the source code
+  </Card>
+</CardGroup>

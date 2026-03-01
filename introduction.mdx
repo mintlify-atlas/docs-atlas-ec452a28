@@ -1,0 +1,121 @@
+---
+title: Welcome to Opinix Trade
+description: Start trading opinions in real-time with dynamic prediction markets
+---
+
+<img
+  className="block dark:hidden"
+  src="/images/hero-light.svg"
+  alt="Hero Light"
+/>
+<img
+  className="hidden dark:block"
+  src="/images/hero-dark.svg"
+  alt="Hero Dark"
+/>
+
+## What is Opinix Trade?
+
+Opinix Trade is a real-time opinion trading platform that lets you trade on the outcome of events using a sophisticated prediction market system. Built with modern technologies, Opinix provides instant order matching, real-time price updates via WebSocket, and secure payment processing.
+
+<CardGroup cols={2}>
+  <Card
+    title="Quick start"
+    icon="rocket"
+    href="/getting-started/quickstart"
+  >
+    Get started with Opinix Trade in minutes. Create an account, fund your wallet, and place your first trade.
+  </Card>
+  <Card
+    title="Trading"
+    icon="chart-line"
+    href="/features/trading"
+  >
+    Learn how to trade on events with our real-time order book and dynamic matching engine.
+  </Card>
+  <Card
+    title="Portfolio management"
+    icon="briefcase"
+    href="/features/portfolio"
+  >
+    Track your active and past trades with real-time profit and loss calculations.
+  </Card>
+  <Card
+    title="Payments"
+    icon="credit-card"
+    href="/features/payments"
+  >
+    Add funds securely using our Cashfree integration supporting UPI, cards, and more.
+  </Card>
+</CardGroup>
+
+## Core features
+
+<AccordionGroup>
+  <Accordion title="Real-time order matching">
+    Our asynchronous order matching engine processes trades instantly, matching YES and NO positions based on price-time priority. Orders are queued via Redis and processed by a dedicated engine service.
+  </Accordion>
+
+  <Accordion title="WebSocket updates">
+    Subscribe to live order book updates for any event. The WebSocket server broadcasts real-time changes to all connected clients, ensuring you never miss a price movement.
+  </Accordion>
+
+  <Accordion title="Secure authentication">
+    Phone-based authentication powered by Twilio OTP verification and NextAuth session management. Your account is protected with industry-standard security practices.
+  </Accordion>
+
+  <Accordion title="Event-based markets">
+    Trade on a variety of prediction markets, from cryptocurrency prices to real-world events. Each event has its own isolated order book with independent price discovery.
+  </Accordion>
+</AccordionGroup>
+
+## How it works
+
+<Steps>
+  <Step title="Create an account">
+    Sign up using your phone number. We'll send you a one-time password via SMS for verification.
+  </Step>
+  
+  <Step title="Fund your wallet">
+    Add money to your wallet using our secure Cashfree payment gateway. We support UPI, debit cards, and credit cards.
+  </Step>
+  
+  <Step title="Browse events">
+    Explore ongoing prediction markets. Each event shows current YES and NO prices based on real-time market sentiment.
+  </Step>
+  
+  <Step title="Place orders">
+    Choose YES or NO, set your price and quantity, then submit your order. Our engine matches it instantly or adds it to the order book.
+  </Step>
+  
+  <Step title="Track performance">
+    Monitor your active positions and view historical trades in your portfolio with automatic P&L calculations.
+  </Step>
+</Steps>
+
+<Note>
+  Opinix Trade uses a dynamic pricing model where YES and NO prices are determined by market supply and demand, not fixed odds.
+</Note>
+
+## Technology stack
+
+Opinix Trade is built with cutting-edge technologies to ensure speed, reliability, and scalability:
+
+- **Frontend**: Next.js 14 with App Router, React, TailwindCSS
+- **Backend**: Node.js, Prisma ORM, PostgreSQL
+- **Real-time**: WebSocket Server, Redis pub/sub
+- **Authentication**: NextAuth with Twilio OTP
+- **Payments**: Cashfree Payment Gateway
+- **Order Engine**: Custom matching engine with Redis queue
+
+## Ready to start?
+
+Jump into our quickstart guide to place your first trade in under 5 minutes.
+
+<Card
+  title="Quickstart guide"
+  icon="play"
+  href="/getting-started/quickstart"
+>
+  Follow our step-by-step guide to start trading on Opinix
+</Card>

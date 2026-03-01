@@ -1,0 +1,591 @@
+---
+title: 'Deployment Guide'
+description: 'Deploy Opinix Trade to production environments'
+icon: 'rocket'
+---
+
+## Overview
+
+This guide covers deploying Opinix Trade to production. The platform consists of multiple services that can be deployed independently or together.
+
+<Warning>
+  Ensure all environment variables are properly configured before deploying to production.
+</Warning>
+
+## Architecture Components
+
+Opiinix Trade consists of the following deployable components:
+
+<CardGroup cols={2}>
+  <Card title="Client (Next.js)" icon="window">
+    Frontend application serving the user interface
+  </Card>
+  <Card title="Server (Express)" icon="server">
+    Backend API handling orders and authentication
+  </Card>
+  <Card title="Engine" icon="gears">
+    Order matching engine processing trades
+  </Card>
+  <Card title="WebSocket" icon="signal-stream">
+    Real-time communication server
+  </Card>
+  <Card title="Queue Worker" icon="list-check">
+    Background job processing with BullMQ
+  </Card>
+  <Card title="Database" icon="database">
+    PostgreSQL with TimescaleDB extension
+  </Card>
+  <Card title="Redis" icon="memory">
+    Cache and message broker
+  </Card>
+</CardGroup>
+
+## Deployment Strategies
+
+<Tabs>
+  <Tab title="Monolithic">
+    Deploy all services in a single container or server.
+
+    **Pros:**
+    - Simpler deployment
+    - Lower cost for low traffic
+    - Easy development-production parity
+
+    **Cons:**
+    - Limited scalability
+    - Single point of failure
+    - Resource conflicts
+
+    **Best for:** Development, staging, low-traffic applications
+  </Tab>
+
+  <Tab title="Microservices">
+    Deploy each service independently with separate containers.
+
+    **Pros:**
+    - Independent scaling
+    - Fault isolation
+    - Technology flexibility
+    - Easier updates
+
+    **Cons:**
+    - More complex infrastructure
+    - Higher operational overhead
+    - Network latency between services
+
+    **Best for:** Production, high-traffic applications
+  </Tab>
+
+  <Tab title="Hybrid">
+    Group related services while separating critical components.
+
+    **Pros:**
+    - Balanced complexity
+    - Scale critical paths
+    - Reasonable cost
+
+    **Cons:**
+    - Requires careful planning
+
+    **Best for:** Growing applications
+  </Tab>
+</Tabs>
+
+## Pre-deployment Checklist
+
+<Steps>
+  <Step title="Environment Configuration">
+    <Accordion title="Required Environment Variables">
+      Ensure all required environment variables are set:
+
+      **Database:**
+      ```bash
+      DATABASE_URL="postgresql://user:pass@host:5432/opinix?schema=public&sslmode=require"
+      ```
+
+      **Client:**
+      ```bash
+      NEXTAUTH_URL="https://yourdomain.com"
+      NEXTAUTH_SECRET="[secure-random-secret]"
+      TWILIO_ACCOUNT_SID="[your-twilio-sid]"
+      TWILIO_AUTH_TOKEN="[your-twilio-token]"
+      TWILIO_NUMBER="[your-twilio-number]"
+      ```
+
+      **Redis:**
+      ```bash
+      REDIS_URI="redis://username:password@host:6379"
+      ```
+    </Accordion>
+  </Step>
+
+  <Step title="Build Verification">
+    Test production builds locally:
+
+    ```bash
+    # Build all packages
+    npm run build
+
+    # Test client build
+    cd apps/client && npm run build && npm run start
+
+    # Test server build
+    cd apps/server && npm run build && npm run start
+    ```
+  </Step>
+
+  <Step title="Database Migrations">
+    Ensure migrations are ready:
+
+    ```bash
+    cd packages/db
+    npx prisma migrate deploy
+    ```
+  </Step>
+
+  <Step title="Security Review">
+    <Accordion title="Security Checklist">
+      - [ ] All secrets are stored securely (not in code)
+      - [ ] Database uses SSL/TLS (`sslmode=require`)
+      - [ ] Redis uses authentication and TLS
+      - [ ] CORS is properly configured
+      - [ ] Rate limiting is enabled
+      - [ ] API endpoints have authentication
+      - [ ] Secrets are rotated regularly
+      - [ ] Error messages don't leak sensitive info
+    </Accordion>
+  </Step>
+</Steps>
+
+## Deployment Platforms
+
+### Vercel (Recommended for Client)
+
+<Steps>
+  <Step title="Install Vercel CLI">
+    ```bash
+    npm install -g vercel
+    ```
+  </Step>
+
+  <Step title="Configure Project">
+    Create `vercel.json` in `apps/client`:
+
+    ```json
+    {
+      "buildCommand": "cd ../.. && npm run build -- --filter=client",
+      "devCommand": "npm run dev",
+      "installCommand": "npm install",
+      "framework": "nextjs",
+      "outputDirectory": ".next"
+    }
+    ```
+  </Step>
+
+  <Step title="Set Environment Variables">
+    Add environment variables in Vercel dashboard or CLI:
+
+    ```bash
+    vercel env add NEXTAUTH_SECRET
+    vercel env add DATABASE_URL
+    vercel env add TWILIO_ACCOUNT_SID
+    vercel env add TWILIO_AUTH_TOKEN
+    vercel env add TWILIO_NUMBER
+    ```
+  </Step>
+
+  <Step title="Deploy">
+    ```bash
+    cd apps/client
+    vercel --prod
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  Vercel automatically handles Next.js optimizations, edge functions, and CDN distribution.
+</Note>
+
+### Railway (Recommended for Backend)
+
+Railway provides easy deployment for backend services with integrated database hosting.
+
+<Steps>
+  <Step title="Install Railway CLI">
+    ```bash
+    npm install -g @railway/cli
+    railway login
+    ```
+  </Step>
+
+  <Step title="Create Services">
+    ```bash
+    # Initialize project
+    railway init
+
+    # Add PostgreSQL
+    railway add --plugin postgresql
+
+    # Add Redis
+    railway add --plugin redis
+    ```
+  </Step>
+
+  <Step title="Configure Build">
+    Create `railway.json` in project root:
+
+    ```json
+    {
+      "build": {
+        "builder": "NIXPACKS",
+        "buildCommand": "npm install && npm run build"
+      },
+      "deploy": {
+        "startCommand": "npm run start:server",
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      }
+    }
+    ```
+  </Step>
+
+  <Step title="Deploy">
+    ```bash
+    railway up
+    ```
+  </Step>
+</Steps>
+
+### Docker / Container Platforms
+
+Deploy using Docker to any container platform (AWS ECS, Google Cloud Run, Azure Container Instances, DigitalOcean Apps).
+
+<Tabs>
+  <Tab title="Multi-stage Dockerfile">
+    Create optimized production Dockerfile:
+
+    ```dockerfile
+    # Build stage
+    FROM node:20-alpine AS builder
+    
+    WORKDIR /app
+    
+    # Copy package files
+    COPY package*.json turbo.json ./
+    COPY apps/server ./apps/server
+    COPY packages ./packages
+    
+    # Install dependencies
+    RUN npm ci --only=production
+    
+    # Generate Prisma client
+    ARG DATABASE_URL
+    RUN cd packages/db && DATABASE_URL=$DATABASE_URL npx prisma generate
+    
+    # Build application
+    RUN npm run build
+    
+    # Production stage
+    FROM node:20-alpine AS production
+    
+    WORKDIR /app
+    
+    # Copy built application
+    COPY --from=builder /app/node_modules ./node_modules
+    COPY --from=builder /app/apps/server/dist ./apps/server/dist
+    COPY --from=builder /app/packages ./packages
+    
+    # Run as non-root user
+    RUN addgroup -g 1001 -S nodejs && adduser -S nodejs -u 1001
+    USER nodejs
+    
+    EXPOSE 3001
+    
+    HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+      CMD node -e "require('http').get('http://localhost:3001/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
+    
+    CMD ["node", "apps/server/dist/index.js"]
+    ```
+  </Tab>
+
+  <Tab title="Docker Compose Production">
+    ```yaml
+    version: "3.8"
+
+    services:
+      client:
+        build:
+          context: .
+          dockerfile: apps/client/Dockerfile
+        ports:
+          - "3000:3000"
+        environment:
+          - NODE_ENV=production
+        env_file:
+          - apps/client/.env.production
+        restart: unless-stopped
+
+      server:
+        build:
+          context: .
+          dockerfile: apps/server/Dockerfile
+        ports:
+          - "3001:3001"
+        environment:
+          - NODE_ENV=production
+        env_file:
+          - .env.production
+        depends_on:
+          - postgres
+          - redis
+        restart: unless-stopped
+
+      engine:
+        build:
+          context: .
+          dockerfile: services/engine/Dockerfile
+        environment:
+          - NODE_ENV=production
+        env_file:
+          - .env.production
+        depends_on:
+          - redis
+          - postgres
+        restart: unless-stopped
+
+      wss:
+        build:
+          context: .
+          dockerfile: services/wss/Dockerfile
+        ports:
+          - "8080:8080"
+        environment:
+          - NODE_ENV=production
+        env_file:
+          - services/wss/.env.production
+        depends_on:
+          - redis
+        restart: unless-stopped
+
+      postgres:
+        image: timescale/timescaledb:latest-pg12
+        environment:
+          POSTGRES_USER: ${POSTGRES_USER}
+          POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+          POSTGRES_DB: ${POSTGRES_DB}
+        volumes:
+          - postgres-data:/var/lib/postgresql/data
+        restart: unless-stopped
+
+      redis:
+        image: redis:7-alpine
+        command: redis-server --requirepass ${REDIS_PASSWORD}
+        volumes:
+          - redis-data:/data
+        restart: unless-stopped
+
+    volumes:
+      postgres-data:
+      redis-data:
+    ```
+  </Tab>
+</Tabs>
+
+## Database Deployment
+
+<Tabs>
+  <Tab title="Managed PostgreSQL">
+    Use managed database services:
+
+    **Options:**
+    - **Railway:** Built-in PostgreSQL
+    - **Supabase:** PostgreSQL with additional features
+    - **AWS RDS:** Enterprise-grade reliability
+    - **DigitalOcean Managed Databases:** Simple and affordable
+    - **Neon:** Serverless PostgreSQL
+
+    **Benefits:**
+    - Automatic backups
+    - High availability
+    - Scaling capabilities
+    - SSL/TLS by default
+    - Monitoring included
+  </Tab>
+
+  <Tab title="Self-hosted">
+    Deploy PostgreSQL with TimescaleDB:
+
+    ```bash
+    # Using Docker
+    docker run -d \
+      --name timescaledb \
+      -p 5432:5432 \
+      -e POSTGRES_PASSWORD=securepassword \
+      -e POSTGRES_DB=opinix \
+      -v /data/postgres:/var/lib/postgresql/data \
+      timescale/timescaledb:latest-pg12
+    ```
+
+    **Setup Steps:**
+    1. Enable TimescaleDB extension
+    2. Configure SSL certificates
+    3. Set up regular backups
+    4. Configure connection pooling (PgBouncer)
+    5. Set up monitoring
+  </Tab>
+</Tabs>
+
+## Redis Deployment
+
+<Tabs>
+  <Tab title="Managed Redis">
+    **Options:**
+    - **Upstash:** Serverless Redis with generous free tier
+    - **Redis Labs:** Official Redis cloud
+    - **AWS ElastiCache:** Enterprise Redis
+    - **Railway:** Built-in Redis
+
+    **Configuration:**
+    ```bash
+    REDIS_URI="rediss://username:password@host:6380"
+    ```
+  </Tab>
+
+  <Tab title="Self-hosted">
+    Deploy Redis with persistence:
+
+    ```bash
+    docker run -d \
+      --name redis \
+      -p 6379:6379 \
+      -v /data/redis:/data \
+      redis:7-alpine \
+      redis-server --requirepass securepassword --appendonly yes
+    ```
+  </Tab>
+</Tabs>
+
+## Post-Deployment
+
+<Steps>
+  <Step title="Run Database Migrations">
+    ```bash
+    # Connect to production database
+    DATABASE_URL="postgresql://user:pass@host:5432/opinix" \
+    npx prisma migrate deploy
+    ```
+  </Step>
+
+  <Step title="Verify Deployment">
+    <Accordion title="Health Checks">
+      Test all endpoints:
+
+      ```bash
+      # Client
+      curl https://yourdomain.com
+
+      # API
+      curl https://api.yourdomain.com/health
+
+      # WebSocket
+      wscat -c wss://ws.yourdomain.com
+      ```
+    </Accordion>
+  </Step>
+
+  <Step title="Monitor Services">
+    Set up monitoring and alerts. See [Monitoring Guide](/development/monitoring).
+  </Step>
+
+  <Step title="Configure CDN">
+    Use a CDN for static assets:
+    - Vercel includes CDN
+    - CloudFlare for custom domains
+    - AWS CloudFront
+  </Step>
+</Steps>
+
+## Scaling Considerations
+
+<CardGroup cols={2}>
+  <Card title="Horizontal Scaling" icon="arrows-left-right">
+    Scale services independently:
+    - Multiple server instances behind load balancer
+    - Engine workers based on queue depth
+    - WebSocket servers with sticky sessions
+  </Card>
+
+  <Card title="Database Scaling" icon="database">
+    - Read replicas for queries
+    - Connection pooling (PgBouncer)
+    - Optimize slow queries
+    - Partition large tables
+  </Card>
+
+  <Card title="Caching Strategy" icon="memory">
+    - Redis for hot data
+    - CDN for static assets
+    - API response caching
+    - Browser caching headers
+  </Card>
+
+  <Card title="Load Balancing" icon="scale-balanced">
+    - NGINX or HAProxy
+    - Cloud load balancers (ALB, GCP LB)
+    - Health check endpoints
+    - Session affinity for WebSockets
+  </Card>
+</CardGroup>
+
+## Rollback Strategy
+
+<Warning>
+  Always have a rollback plan before deploying.
+</Warning>
+
+<Steps>
+  <Step title="Tag Releases">
+    ```bash
+    git tag -a v1.0.0 -m "Release 1.0.0"
+    git push origin v1.0.0
+    ```
+  </Step>
+
+  <Step title="Keep Previous Version">
+    Maintain the previous stable version in production for quick rollback.
+  </Step>
+
+  <Step title="Database Migrations">
+    Make migrations backward-compatible or maintain separate rollback scripts.
+  </Step>
+
+  <Step title="Rollback Command">
+    ```bash
+    # Vercel
+    vercel rollback [deployment-url]
+
+    # Railway
+    railway rollback
+
+    # Docker
+    docker-compose up -d --no-deps service-name:previous-tag
+    ```
+  </Step>
+</Steps>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Monitoring" icon="chart-line" href="/development/monitoring">
+    Set up monitoring and alerts
+  </Card>
+  <Card title="Docker Setup" icon="docker" href="/development/docker">
+    Learn Docker configuration
+  </Card>
+  <Card title="Environment Setup" icon="gear" href="/development/environment">
+    Configure environment variables
+  </Card>
+  <Card title="Contributing" icon="code-pull-request" href="/development/contributing">
+    Contribute to the project
+  </Card>
+</CardGroup>

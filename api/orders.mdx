@@ -1,0 +1,380 @@
+---
+title: 'Orders API'
+description: 'Place and manage trading orders'
+icon: 'cart-shopping'
+---
+
+## Overview
+
+The Orders API allows you to place trading orders on events. Orders are processed asynchronously through a Redis queue and matched by the trading engine.
+
+## Initiate Order
+
+<Note>
+  **Endpoint:** `POST /order/initiate`
+  
+  Places a new trading order on an event. Orders are queued and processed asynchronously.
+</Note>
+
+### Request Body
+
+All request body parameters are validated using Zod schema defined in `packages/zod/src/index.ts:9-19`.
+
+<ParamField body="event_id" type="string" required>
+  The event ID to place the order on.
+  
+  **Example:** "3169798"
+</ParamField>
+
+<ParamField body="l1_expected_price" type="number" required>
+  The expected price per contract in INR. Must be at least 0.1.
+  
+  **Validation:** Minimum value of 0.1
+  
+  **Example:** `5.5`
+</ParamField>
+
+<ParamField body="l1_order_quantity" type="number" required>
+  The quantity of contracts to trade. Must be at least 0.1.
+  
+  **Validation:** Minimum value of 0.1
+  
+  **Example:** `100`
+</ParamField>
+
+<ParamField body="offer_type" type="string" required>
+  The side of the order.
+  
+  **Allowed values:** `"buy"` or `"sell"`
+  
+  **Example:** `"buy"`
+</ParamField>
+
+<ParamField body="order_type" type="string" required>
+  The type of order.
+  
+  **Allowed values:**
+  - `"LO"` - Limit Order
+  - `"MO"` - Market Order
+  
+  **Example:** `"LO"`
+</ParamField>
+
+<ParamField body="userid" type="string" required>
+  The user ID placing the order.
+  
+  **Example:** "user_12345"
+</ParamField>
+
+### Request Validation
+
+The endpoint uses the `initiateOrderValidator` middleware which validates the request body against the following Zod schema:
+
+```typescript
+export const intiateOrderZodSchema = z.object({
+  event_id: z.string(),
+  l1_expected_price: z.number().min(0.1, {
+    message: "Order price must be a positive integer",
+  }),
+  l1_order_quantity: z.number().min(0.1, {
+    message: "Order quantity must be a positive integer",
+  }),
+  offer_type: z.enum(["buy", "sell"]),
+  order_type: z.enum(["LO", "MO"]),
+});
+```
+
+### Response
+
+<ResponseField name="status" type="boolean" required>
+  Always `true` for successfully queued orders
+</ResponseField>
+
+<ResponseField name="code" type="number" required>
+  HTTP status code: `201`
+</ResponseField>
+
+<ResponseField name="message" type="string" required>
+  Success message: "Order placed successfully"
+</ResponseField>
+
+### Example Request
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://api.opinix.trade/order/initiate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event_id": "3169798",
+    "l1_expected_price": 5.5,
+    "l1_order_quantity": 100,
+    "offer_type": "buy",
+    "order_type": "LO",
+    "userid": "user_12345"
+  }'
+```
+
+```javascript JavaScript
+const response = await fetch('https://api.opinix.trade/order/initiate', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    event_id: '3169798',
+    l1_expected_price: 5.5,
+    l1_order_quantity: 100,
+    offer_type: 'buy',
+    order_type: 'LO',
+    userid: 'user_12345'
+  })
+});
+
+const data = await response.json();
+console.log('Order Status:', data.message);
+```
+
+```typescript TypeScript
+import { sides } from '@opinix/types';
+
+interface InitiateOrderRequest {
+  event_id: string;
+  l1_expected_price: number;
+  l1_order_quantity: number;
+  offer_type: 'buy' | 'sell';
+  order_type: 'LO' | 'MO';
+  userid: string;
+}
+
+interface InitiateOrderResponse {
+  status: true;
+  code: 201;
+  message: string;
+}
+
+const initiateOrder = async (orderData: InitiateOrderRequest): Promise<InitiateOrderResponse> => {
+  const response = await fetch('https://api.opinix.trade/order/initiate', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(orderData)
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message);
+  }
+
+  return response.json();
+};
+
+// Usage - Place a limit buy order
+const result = await initiateOrder({
+  event_id: '3169798',
+  l1_expected_price: 5.5,
+  l1_order_quantity: 100,
+  offer_type: 'buy',
+  order_type: 'LO',
+  userid: 'user_12345'
+});
+
+// Usage - Place a market sell order
+const marketOrder = await initiateOrder({
+  event_id: '3169798',
+  l1_expected_price: 4.5,
+  l1_order_quantity: 50,
+  offer_type: 'sell',
+  order_type: 'MO',
+  userid: 'user_12345'
+});
+```
+</CodeGroup>
+
+### Example Response
+
+```json 201 - Success
+{
+  "status": true,
+  "code": 201,
+  "message": "Order placed successfully"
+}
+```
+
+```json 422 - Validation Error (Invalid Price)
+{
+  "status": false,
+  "code": 422,
+  "name": "Unprocessable entity",
+  "message": "l1_expected_price: Order price must be a positive integer"
+}
+```
+
+```json 422 - Validation Error (Invalid Offer Type)
+{
+  "status": false,
+  "code": 422,
+  "name": "Unprocessable entity",
+  "message": "offer_type: Invalid enum value. Expected 'buy' | 'sell', received 'invalid'"
+}
+```
+
+```json 422 - Validation Error (Invalid Order Type)
+{
+  "status": false,
+  "code": 422,
+  "name": "Unprocessable entity",
+  "message": "order_type: Invalid enum value. Expected 'LO' | 'MO', received 'INVALID'"
+}
+```
+
+---
+
+## Order Processing Flow
+
+<Steps>
+  <Step title="Validation">
+    Request body is validated against Zod schema. Invalid requests return 422 error.
+  </Step>
+  
+  <Step title="Queue">
+    Valid orders are added to Redis order queue with type `CREATE_ORDER` and a unique UUID.
+  </Step>
+  
+  <Step title="Engine Processing">
+    The matching engine processes orders from the queue and attempts to match them.
+  </Step>
+  
+  <Step title="WebSocket Notification">
+    Order updates are broadcast via WebSocket to subscribed clients.
+  </Step>
+</Steps>
+
+## Order Types
+
+Based on the source code at `packages/types/src/index.ts`, here are the order-related type definitions:
+
+### Order Status Enum
+
+```typescript
+export enum EOrderStatus {
+  PENDING = "PENDING",
+  PLACED = "PLACED",
+}
+```
+
+### Order Sides Enum
+
+```typescript
+export enum sides {
+  YES = "yes",
+  NO = "no",
+}
+```
+
+### Order Type
+
+```typescript
+export type TOrder = {
+  id: string;
+  orderBookId: string;
+  price: number;
+  quantity: number;
+  status: "PLACED" | "PENDING";
+  createdAt: Date;
+};
+```
+
+### Order Interface (Engine)
+
+```typescript
+export interface Order {
+  price: number;
+  quantity: number;
+  orderId: string;
+  filled: number;
+  side: "yes" | "no";
+  userId: string;
+}
+```
+
+## Message Types
+
+When orders are placed, they are queued with the following message structure:
+
+### CREATE_ORDER Message
+
+```typescript
+{
+  type: "CREATE_ORDER",
+  data: {
+    market: string;      // event_id
+    price: number;       // l1_expected_price
+    quantity: number;    // l1_order_quantity
+    side: "yes" | "no"; // mapped from offer_type
+    userId: string;      // userid
+  }
+}
+```
+
+### ORDER_PLACED Response
+
+After successful matching, the engine responds with:
+
+```typescript
+{
+  type: "ORDER_PLACED",
+  payload: {
+    orderId: string;
+    executedQty: number;
+    fills: {
+      price: number;
+      qty: number;
+      tradeId: string;
+    }[];
+  }
+}
+```
+
+## Implementation Notes
+
+<Info>
+  **Source Code Reference:**
+  
+  - Order routes: `apps/server/src/router/orderRouter.ts`
+  - Order handlers: `apps/server/src/controllers/order/index.ts:16-38`
+  - Validation middleware: `apps/server/src/middlewares/validators/initiate.validator.ts`
+  - Zod schema: `packages/zod/src/index.ts:9-19`
+  - Type definitions: `packages/types/src/index.ts`
+</Info>
+
+### Asynchronous Processing
+
+Orders are processed asynchronously through a Redis queue. The API endpoint returns immediately after queueing the order. To receive order execution updates, subscribe to WebSocket events (see [WebSocket API](/api/websocket/overview)).
+
+### Order Queue Structure
+
+Each order in the queue has the following structure (from `apps/server/src/controllers/order/index.ts:22-32`):
+
+```typescript
+{
+  type: uuid4(),           // Unique message ID
+  data: {
+    market: event_id,
+    price: l1_expected_price,
+    type: "CREATE_ORDER",
+    quantity: l1_order_quantity,
+    side: offer_type,
+    userId: userid.toString()
+  }
+}
+```
+
+### Limit Orders vs Market Orders
+
+- **Limit Order (LO)**: Order will only execute at the specified price or better
+- **Market Order (MO)**: Order will execute at the best available price immediately
+
+<Warning>
+  Market orders may execute at a worse price than expected during high volatility.
+</Warning>

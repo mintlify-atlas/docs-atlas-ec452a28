@@ -1,0 +1,460 @@
+---
+title: 'WebSocket Overview'
+description: 'Real-time market data via WebSocket connections'
+icon: 'signal-stream'
+---
+
+## Introduction
+
+The Opinix Trade WebSocket API provides real-time market data updates including order book depth, trades, and ticker information. WebSocket connections enable low-latency, bi-directional communication for live trading data.
+
+## Connection
+
+### WebSocket URL
+
+Connect to the WebSocket server at:
+
+```
+ws://wss.opinix.trade
+```
+
+<Warning>
+  Use `wss://` (secure WebSocket) in production environments.
+</Warning>
+
+### Establishing Connection
+
+<CodeGroup>
+```javascript JavaScript
+const ws = new WebSocket('ws://wss.opinix.trade');
+
+ws.onopen = () => {
+  console.log('Connected to Opinix Trade WebSocket');
+};
+
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  console.log('Received:', message);
+};
+
+ws.onerror = (error) => {
+  console.error('WebSocket error:', error);
+};
+
+ws.onclose = () => {
+  console.log('Disconnected from WebSocket');
+};
+```
+
+```typescript TypeScript
+interface WebSocketMessage {
+  type: string;
+  data: any;
+}
+
+class OpinixWebSocket {
+  private ws: WebSocket;
+  
+  constructor(url: string) {
+    this.ws = new WebSocket(url);
+    this.setupHandlers();
+  }
+  
+  private setupHandlers() {
+    this.ws.onopen = () => {
+      console.log('Connected to Opinix Trade WebSocket');
+    };
+    
+    this.ws.onmessage = (event: MessageEvent) => {
+      const message: WebSocketMessage = JSON.parse(event.data);
+      this.handleMessage(message);
+    };
+    
+    this.ws.onerror = (error: Event) => {
+      console.error('WebSocket error:', error);
+    };
+    
+    this.ws.onclose = () => {
+      console.log('Disconnected from WebSocket');
+      this.reconnect();
+    };
+  }
+  
+  private handleMessage(message: WebSocketMessage) {
+    console.log('Received:', message);
+  }
+  
+  private reconnect() {
+    setTimeout(() => {
+      console.log('Reconnecting...');
+      this.ws = new WebSocket('ws://wss.opinix.trade');
+      this.setupHandlers();
+    }, 3000);
+  }
+  
+  send(message: any) {
+    this.ws.send(JSON.stringify(message));
+  }
+  
+  close() {
+    this.ws.close();
+  }
+}
+
+// Usage
+const ws = new OpinixWebSocket('ws://wss.opinix.trade');
+```
+
+```python Python
+import websocket
+import json
+
+def on_message(ws, message):
+    data = json.loads(message)
+    print(f"Received: {data}")
+
+def on_error(ws, error):
+    print(f"Error: {error}")
+
+def on_close(ws, close_status_code, close_msg):
+    print("WebSocket closed")
+
+def on_open(ws):
+    print("Connected to Opinix Trade WebSocket")
+
+if __name__ == "__main__":
+    ws = websocket.WebSocketApp(
+        "ws://wss.opinix.trade",
+        on_open=on_open,
+        on_message=on_message,
+        on_error=on_error,
+        on_close=on_close
+    )
+    
+    ws.run_forever()
+```
+</CodeGroup>
+
+## Subscription Model
+
+The WebSocket API uses a subscription-based model where clients subscribe to specific channels to receive updates.
+
+### User Management
+
+When a client connects:
+1. A unique user ID is automatically generated (source: `services/wss/src/classes/UserManager.ts:38-40`)
+2. The client is registered in the UserManager singleton
+3. Upon disconnect, all subscriptions are automatically cleaned up
+
+### Subscription Manager
+
+The WebSocket server uses Redis pub/sub to efficiently manage subscriptions:
+- Each subscription channel corresponds to an event ID
+- Multiple users can subscribe to the same channel
+- When the first user subscribes to a channel, the server subscribes to the Redis channel
+- When the last user unsubscribes, the server unsubscribes from Redis
+
+## Message Types
+
+The WebSocket API supports two types of messages:
+
+### Incoming Messages (Client → Server)
+
+<CardGroup cols={2}>
+  <Card title="Subscribe" icon="bell">
+    Subscribe to orderbook updates for specific events
+  </Card>
+  <Card title="Unsubscribe" icon="bell-slash">
+    Unsubscribe from orderbook updates
+  </Card>
+</CardGroup>
+
+### Outgoing Messages (Server → Client)
+
+<CardGroup cols={3}>
+  <Card title="Depth" icon="chart-line" href="/api/websocket/events#depth-updates">
+    Order book depth updates
+  </Card>
+  <Card title="Ticker" icon="chart-candlestick" href="/api/websocket/events#ticker-updates">
+    Price ticker updates
+  </Card>
+  <Card title="Trade" icon="handshake" href="/api/websocket/events#trade-updates">
+    Trade execution updates
+  </Card>
+</CardGroup>
+
+## Subscribe to Orderbook
+
+To receive orderbook updates for specific events, send a subscribe message:
+
+### Message Format
+
+```json
+{
+  "method": "subscribe_orderbook",
+  "events": ["3169798", "3169799"]
+}
+```
+
+<ParamField body="method" type="string" required>
+  Must be `"subscribe_orderbook"`
+</ParamField>
+
+<ParamField body="events" type="string[]" required>
+  Array of event IDs to subscribe to
+</ParamField>
+
+### Example
+
+<CodeGroup>
+```javascript JavaScript
+const ws = new WebSocket('ws://wss.opinix.trade');
+
+ws.onopen = () => {
+  // Subscribe to multiple events
+  ws.send(JSON.stringify({
+    method: 'subscribe_orderbook',
+    events: ['3169798', '3169799']
+  }));
+};
+```
+
+```typescript TypeScript
+import { subscribeOrderbook } from '@opinix/wss-types';
+
+interface SubscribeMessage {
+  method: typeof subscribeOrderbook;
+  events: string[];
+}
+
+const subscribe = (ws: WebSocket, eventIds: string[]) => {
+  const message: SubscribeMessage = {
+    method: 'subscribe_orderbook',
+    events: eventIds
+  };
+  
+  ws.send(JSON.stringify(message));
+};
+
+// Usage
+ws.onopen = () => {
+  subscribe(ws, ['3169798', '3169799']);
+};
+```
+</CodeGroup>
+
+## Unsubscribe from Orderbook
+
+To stop receiving updates for specific events:
+
+### Message Format
+
+```json
+{
+  "method": "unsubscribe_orderbook",
+  "events": ["3169798"]
+}
+```
+
+<ParamField body="method" type="string" required>
+  Must be `"unsubscribe_orderbook"`
+</ParamField>
+
+<ParamField body="events" type="string[]" required>
+  Array of event IDs to unsubscribe from
+</ParamField>
+
+### Example
+
+<CodeGroup>
+```javascript JavaScript
+// Unsubscribe from specific events
+ws.send(JSON.stringify({
+  method: 'unsubscribe_orderbook',
+  events: ['3169798']
+}));
+```
+
+```typescript TypeScript
+import { unSubscribeOrderbook } from '@opinix/wss-types';
+
+interface UnsubscribeMessage {
+  method: typeof unSubscribeOrderbook;
+  events: string[];
+}
+
+const unsubscribe = (ws: WebSocket, eventIds: string[]) => {
+  const message: UnsubscribeMessage = {
+    method: 'unsubscribe_orderbook',
+    events: eventIds
+  };
+  
+  ws.send(JSON.stringify(message));
+};
+
+// Usage
+unsubscribe(ws, ['3169798']);
+```
+</CodeGroup>
+
+## Connection Lifecycle
+
+<Steps>
+  <Step title="Connect">
+    Establish WebSocket connection to `ws://wss.opinix.trade`
+  </Step>
+  
+  <Step title="Register">
+    Server automatically generates a unique user ID and registers the connection
+  </Step>
+  
+  <Step title="Subscribe">
+    Send subscribe messages for events you want to monitor
+  </Step>
+  
+  <Step title="Receive Updates">
+    Receive real-time depth, ticker, and trade updates
+  </Step>
+  
+  <Step title="Unsubscribe (Optional)">
+    Unsubscribe from specific events when no longer needed
+  </Step>
+  
+  <Step title="Disconnect">
+    Close connection. Server automatically cleans up all subscriptions
+  </Step>
+</Steps>
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Implement Reconnection Logic">
+    WebSocket connections can drop due to network issues. Always implement automatic reconnection with exponential backoff:
+    
+    ```javascript
+    function connectWithRetry(url, maxRetries = 5) {
+      let retries = 0;
+      
+      function connect() {
+        const ws = new WebSocket(url);
+        
+        ws.onclose = () => {
+          if (retries < maxRetries) {
+            const delay = Math.min(1000 * Math.pow(2, retries), 30000);
+            console.log(`Reconnecting in ${delay}ms...`);
+            setTimeout(connect, delay);
+            retries++;
+          }
+        };
+        
+        ws.onopen = () => {
+          retries = 0; // Reset on successful connection
+        };
+        
+        return ws;
+      }
+      
+      return connect();
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="Handle Message Parsing Errors">
+    Always wrap JSON parsing in try-catch to handle malformed messages:
+    
+    ```javascript
+    ws.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        handleMessage(message);
+      } catch (error) {
+        console.error('Failed to parse message:', error);
+      }
+    };
+    ```
+  </Accordion>
+  
+  <Accordion title="Subscribe Only to Needed Events">
+    Don't subscribe to all events. Only subscribe to the events you're actively displaying to reduce bandwidth and processing overhead.
+  </Accordion>
+  
+  <Accordion title="Unsubscribe When Done">
+    When navigating away from an event page or closing a view, unsubscribe from events you no longer need.
+  </Accordion>
+  
+  <Accordion title="Monitor Connection Health">
+    Implement ping/pong or heartbeat mechanism to detect stale connections:
+    
+    ```javascript
+    let heartbeatInterval;
+    
+    ws.onopen = () => {
+      heartbeatInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'ping' }));
+        }
+      }, 30000); // Every 30 seconds
+    };
+    
+    ws.onclose = () => {
+      clearInterval(heartbeatInterval);
+    };
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Type Definitions
+
+Based on `services/wss/src/types/index.ts`, here are the TypeScript type definitions:
+
+```typescript
+export const subscribeOrderbook = "subscribe_orderbook";
+export const unSubscribeOrderbook = "unsubscribe_orderbook";
+
+export type SubscribeMessage = {
+  method: typeof subscribeOrderbook;
+  events: string[];
+}
+
+export type UnsubscribeMessage = {
+  method: typeof unSubscribeOrderbook;
+  events: string[];
+}
+
+export type IncomingMessage = SubscribeMessage | UnsubscribeMessage;
+
+export type DepthUpdateMessage = {
+  type: "depth";
+  data: {
+    b?: [string, string][]; // bids
+    a?: [string, string][]; // asks
+    id: number;             // event ID
+    e: "depth";             // event type
+  }
+}
+
+export type OutgoingMessage = DepthUpdateMessage;
+```
+
+## Implementation Notes
+
+<Info>
+  **Source Code Reference:**
+  
+  - WebSocket server: `services/wss/src/index.ts`
+  - User management: `services/wss/src/classes/UserManager.ts`
+  - Subscription management: `services/wss/src/classes/SubscriptionManager.ts`
+  - Type definitions: `services/wss/src/types/index.ts`
+  - Message types: `packages/types/src/index.ts:170-209`
+</Info>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="WebSocket Events" icon="bolt" href="/api/websocket/events">
+    Learn about depth, ticker, and trade event formats
+  </Card>
+  <Card title="Orders API" icon="cart-shopping" href="/api/orders">
+    Place orders that trigger WebSocket updates
+  </Card>
+</CardGroup>

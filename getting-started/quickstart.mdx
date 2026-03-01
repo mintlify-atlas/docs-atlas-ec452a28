@@ -1,0 +1,327 @@
+---
+title: Quickstart
+description: Get started with Opinix Trade in under 5 minutes
+---
+
+## Welcome to Opinix Trade
+
+This guide will walk you through creating your account, funding your wallet, and placing your first trade. Let's get started!
+
+<Note>
+  You'll need a valid Indian phone number to create an account and complete phone verification.
+</Note>
+
+## Step 1: Create your account
+
+<Steps>
+  <Step title="Navigate to sign in">
+    Visit the Opinix Trade homepage and click on "Sign In" or navigate directly to `/auth/signin`.
+  </Step>
+  
+  <Step title="Enter your phone number">
+    Provide your phone number in the format: `+91-XXXXXXXXXX`
+    
+    <Info>
+      Make sure to include your country code. Currently, we support Indian phone numbers (+91).
+    </Info>
+  </Step>
+  
+  <Step title="Request OTP">
+    Click "Send OTP" to receive a 6-digit verification code via SMS. The OTP is valid for 10 minutes.
+    
+    The system will:
+    - Generate a secure 6-digit OTP
+    - Store it in the database with expiration
+    - Send it via Twilio SMS to your phone
+  </Step>
+  
+  <Step title="Verify OTP">
+    Enter the OTP you received and click "Verify". The system validates:
+    - OTP matches the stored value
+    - OTP hasn't expired
+    - Phone number matches
+    
+    Upon successful verification, your account is created automatically.
+  </Step>
+  
+  <Step title="Complete authentication">
+    After OTP verification, you'll be signed in automatically using NextAuth. Your session includes:
+    - User ID
+    - Phone number
+    - Current balance
+    - Verification status
+  </Step>
+</Steps>
+
+<Warning>
+  Keep your OTP confidential. Never share it with anyone, including Opinix support staff.
+</Warning>
+
+## Step 2: Fund your wallet
+
+Before you can trade, you need to add funds to your wallet.
+
+<Steps>
+  <Step title="Navigate to wallet">
+    Go to your wallet page at `/wallet/deposit` or click "Wallet" in the navigation menu.
+  </Step>
+  
+  <Step title="Enter deposit amount">
+    Choose how much you want to add:
+    - Minimum: ₹100
+    - Use quick-add buttons (+250, +500, +1000)
+    - Or enter a custom amount
+    
+    <Tip>
+      Start with a small amount like ₹250 to get familiar with the platform.
+    </Tip>
+  </Step>
+  
+  <Step title="Review transaction summary">
+    Check the summary panel:
+    ```
+    Recharge amount:        ₹500.00
+    GST applicable:        -₹90.00
+    Deposit bal. credit:    ₹410.00
+    Promotional bal. credit: +₹90.00
+    -------------------------------
+    Net Balance:            ₹500.00
+    ```
+    
+    <Info>
+      18% GST is deducted but credited back as promotional balance, so you receive the full amount.
+    </Info>
+  </Step>
+  
+  <Step title="Initiate payment">
+    Click "Recharge" to proceed to Cashfree payment gateway. The request includes:
+    
+    ```typescript
+    {
+      customer_id: userId,
+      customer_phone: phoneNumber,
+      order_id: generatedOrderId,
+      order_amount: amount,
+      order_currency: "INR"
+    }
+    ```
+  </Step>
+  
+  <Step title="Complete payment">
+    Choose your payment method:
+    - UPI (Google Pay, PhonePe, Paytm)
+    - Debit card
+    - Credit card
+    
+    After successful payment, you'll be redirected back to Opinix and your balance will update immediately.
+  </Step>
+</Steps>
+
+## Step 3: Browse events
+
+Now that your wallet is funded, let's find an event to trade on.
+
+<Steps>
+  <Step title="View event list">
+    Navigate to `/events` to see all ongoing prediction markets. Each event card shows:
+    - Event title and description
+    - Current YES and NO prices
+    - Event deadline
+    - Market status
+  </Step>
+  
+  <Step title="Select an event">
+    Click on any event that interests you. For example:
+    
+    **"Bitcoin to be priced at 68,11,470 USDT or more at 07:35 PM"**
+    
+    This takes you to the event's trading page.
+  </Step>
+  
+  <Step title="Review event details">
+    On the event page, you'll see:
+    - **Order Book**: All pending YES and NO orders with quantities
+    - **Probability Chart**: Historical price movements
+    - **Overview**: Event description and rules
+    - **Place Order Panel**: Interface to submit your trade
+  </Step>
+</Steps>
+
+## Step 4: Place your first trade
+
+Let's place an order on the event you selected.
+
+<Steps>
+  <Step title="Choose your position">
+    In the "Place Order" panel on the right, select:
+    - **YES**: If you believe the event will occur
+    - **NO**: If you believe it won't occur
+    
+    The button shows the current best price for each side.
+  </Step>
+  
+  <Step title="Set your price">
+    Enter the price you're willing to pay per unit:
+    - Price range: ₹0.00 to ₹10.00
+    - Higher YES prices = Higher confidence the event will occur
+    - Higher NO prices = Higher confidence it won't occur
+    
+    <Note>
+      YES price + NO price doesn't always equal ₹10 due to market dynamics.
+    </Note>
+  </Step>
+  
+  <Step title="Enter quantity">
+    Specify how many units you want to trade:
+    - Minimum: 1 unit
+    - Maximum: Limited by your available balance
+    
+    The panel shows:
+    - **You put**: Total cost (price × quantity)
+    - **You get**: Potential return if you win
+  </Step>
+  
+  <Step title="Submit order">
+    Click "Place order" to submit. Behind the scenes:
+    
+    1. **Balance validation**: System checks you have sufficient funds
+       ```typescript
+       if (availableBalance < quantity * price) {
+         throw new Error("Insufficient balance");
+       }
+       ```
+    
+    2. **Funds locked**: Your trading amount is moved to locked balance
+    
+    3. **Order matching**: Engine attempts to match your order
+       - If matching orders exist at your price or better, instant fill
+       - Otherwise, order is added to the order book
+    
+    4. **WebSocket broadcast**: All users see the updated order book
+  </Step>
+  
+  <Step title="Confirmation">
+    You'll receive confirmation showing:
+    - Order ID
+    - Executed quantity (may be partial)
+    - Fill details if matched
+    - Remaining quantity in order book (if any)
+  </Step>
+</Steps>
+
+<Accordion title="How order matching works">
+  When you place a YES order at ₹5.00 for 10 units:
+  
+  1. Engine scans existing NO orders (asks)
+  2. Matches with NO orders at ≤₹5.00, best price first
+  3. If 6 units available at ₹4.50:
+     - 6 units execute immediately at ₹4.50
+     - 4 units remain in order book at ₹5.00
+  4. Both traders receive updates via WebSocket
+  5. Balances update atomically
+</Accordion>
+
+## Step 5: Track your position
+
+After your order is placed, monitor it in your portfolio.
+
+<Steps>
+  <Step title="Open portfolio">
+    Navigate to `/portfolio` to see all your trades.
+  </Step>
+  
+  <Step title="View active trades">
+    The "Active Trades" section shows:
+    - Event title
+    - Your position (YES or NO)
+    - Entry price and quantity
+    - Current P&L (updates in real-time)
+    - "Exit" button to close position
+  </Step>
+  
+  <Step title="Monitor returns">
+    At the top, see your **Current Returns** across all positions:
+    - Green with up arrow = Profit
+    - Red with down arrow = Loss
+    
+    This updates automatically as market prices change.
+  </Step>
+  
+  <Step title="Exit position (optional)">
+    To close a position before the event ends:
+    1. Click "Exit" on the trade
+    2. System places an opposing order at market price
+    3. Profit or loss is realized immediately
+    4. Trade moves to "Past Trades" section
+  </Step>
+</Steps>
+
+## Step 6: Wait for settlement
+
+When the event deadline passes:
+
+<Steps>
+  <Step title="Event closes">
+    Trading stops and the event status changes to CLOSED.
+  </Step>
+  
+  <Step title="Outcome determined">
+    Opinix administrators verify the actual outcome (YES or NO).
+  </Step>
+  
+  <Step title="Settlement">
+    Winners receive payouts:
+    - If you held YES and outcome was YES: You receive ₹10 per unit
+    - If you held NO and outcome was NO: You receive ₹10 per unit
+    - Losers' positions expire worthless
+    
+    Winnings are automatically credited to your available balance.
+  </Step>
+</Steps>
+
+## Next steps
+
+Now that you've placed your first trade, explore more features:
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="shield" href="/getting-started/authentication">
+    Learn about account security and session management
+  </Card>
+  <Card title="Wallet setup" icon="wallet" href="/getting-started/wallet-setup">
+    Deep dive into deposits, withdrawals, and balance management
+  </Card>
+  <Card title="Trading guide" icon="chart-line" href="/features/trading">
+    Master advanced trading strategies and order types
+  </Card>
+  <Card title="Portfolio" icon="briefcase" href="/features/portfolio">
+    Understand P&L calculations and trade history
+  </Card>
+</CardGroup>
+
+## Need help?
+
+<Accordion title="My order isn't matching">
+  Orders only match when:
+  - A counter-party exists at your price or better
+  - They have sufficient balance
+  
+  If no match, your order stays in the order book until:
+  - Someone accepts your price
+  - You cancel the order
+  - The event closes
+</Accordion>
+
+<Accordion title="Where did my balance go?">
+  When you place an order, funds move to "locked balance". They return to "available" when:
+  - Your order is fully matched
+  - You cancel the order
+  - The event settles
+</Accordion>
+
+<Accordion title="Can I cancel an order?">
+  Yes, unmatched orders can be canceled from your portfolio. Matched portions cannot be canceled.
+</Accordion>
+
+<Tip>
+  Start with small trades to understand the platform mechanics before increasing your position sizes.
+</Tip>

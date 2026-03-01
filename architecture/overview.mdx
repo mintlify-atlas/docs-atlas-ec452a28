@@ -1,0 +1,184 @@
+---
+title: Architecture overview
+description: Understanding the real-time opinion trading platform architecture
+---
+
+<img
+  src="https://utfs.io/f/40G0kRMDo8Ybl88nziDdG6QCSrVvFodOTgceNxm81943jJbA"
+  alt="Opinix Trade Architecture Diagram"
+/>
+
+## System architecture
+
+Opinix Trade is a real-time opinion trading platform built as a monorepo using Turborepo. The architecture is designed to handle high-frequency order processing with asynchronous workflows and real-time updates.
+
+<Note>
+  The system uses a queue-based architecture to handle order matching asynchronously, ensuring the main API remains responsive even under heavy load.
+</Note>
+
+## Core components
+
+The platform consists of five main components working together:
+
+<Steps>
+  <Step title="Client (Next.js)">
+    Frontend application where users place orders and receive real-time updates via WebSocket connections.
+  </Step>
+  
+  <Step title="Backend API (Express)">
+    RESTful API server that validates orders and pushes them to the Redis queue for async processing.
+  </Step>
+  
+  <Step title="Queue (Redis)">
+    Message broker that stores pending orders and enables async communication between services.
+  </Step>
+  
+  <Step title="Worker (Engine)">
+    Background worker that processes orders from the queue using the matching engine to execute trades.
+  </Step>
+  
+  <Step title="WebSocket Server">
+    Real-time server that broadcasts order book updates and trade events to all connected clients.
+  </Step>
+</Steps>
+
+## Technology stack
+
+<CardGroup cols={2}>
+  <Card title="Frontend" icon="react">
+    - Next.js 14 (App Router)
+    - TypeScript
+    - Server Actions
+  </Card>
+  
+  <Card title="Backend" icon="server">
+    - Express.js
+    - Node.js
+    - TypeScript
+  </Card>
+  
+  <Card title="Real-time" icon="bolt">
+    - WebSocket (ws)
+    - Redis Pub/Sub
+    - Subscription Manager
+  </Card>
+  
+  <Card title="Infrastructure" icon="database">
+    - Redis (Queue & Cache)
+    - PostgreSQL (Database)
+    - Turborepo (Monorepo)
+  </Card>
+</CardGroup>
+
+## Data flow
+
+<Accordion title="Order placement flow">
+  1. User submits an order through the Next.js client
+  2. Frontend calls the backend API `/order/initiate` endpoint
+  3. Backend validates the order and pushes it to the `ORDER_QUEUE` in Redis
+  4. Backend immediately responds to the client with "Order placed successfully"
+  5. Worker polls the queue and processes the order using the Engine
+  6. Engine executes the matching algorithm and updates balances
+  7. Engine publishes updates to Redis channels for WebSocket distribution
+  8. WebSocket server broadcasts updates to all subscribed clients
+</Accordion>
+
+<Accordion title="Real-time updates flow">
+  1. Clients subscribe to specific channels (e.g., `depth@bitcoin-event`, `trade@bitcoin-event`)
+  2. Engine publishes messages to Redis channels after order execution
+  3. WebSocket server's SubscriptionManager receives messages via Redis Pub/Sub
+  4. WebSocket server broadcasts messages only to clients subscribed to that channel
+  5. Clients receive updates and re-render the order book UI
+</Accordion>
+
+## Monorepo structure
+
+The project uses Turborepo with the following workspace organization:
+
+```bash
+opinix-trade/
+├── apps/
+│   ├── client/          # Next.js frontend
+│   └── server/          # Express backend API
+├── packages/
+│   ├── db/              # Database client (Prisma)
+│   ├── logger/          # Shared logging utility
+│   ├── order-queue/     # Redis queue manager
+│   ├── types/           # Shared TypeScript types
+│   └── zod/             # Validation schemas
+└── services/
+    ├── engine/          # Matching engine worker
+    └── wss/             # WebSocket server
+```
+
+<Info>
+  All packages are written in TypeScript and share types from `@opinix/types` to ensure type safety across the entire system.
+</Info>
+
+## Key architectural decisions
+
+### Async order processing
+
+Orders are processed asynchronously using a Redis queue to decouple the API from the computationally expensive matching logic. This ensures:
+
+- **Fast API responses**: The API responds immediately without waiting for order execution
+- **Scalability**: Multiple workers can process orders in parallel
+- **Reliability**: Orders are persisted in Redis and won't be lost if a worker crashes
+
+### Real-time updates via WebSockets
+
+The WebSocket server uses a subscription-based model where clients subscribe to specific event channels:
+
+```typescript
+// From services/wss/src/classes/SubscriptionManager.ts:37
+subscribe(userId: string, subscription: string) {
+  if (this.subscriptions.get(userId)?.includes(subscription)) {
+    return;
+  }
+  const newSubscription = (this.subscriptions.get(userId) || []).concat(subscription);
+  this.subscriptions.set(userId, newSubscription);
+
+  // reverseSubscription for O(1) lookup
+  const newRevSubscription = (this.reverseSubscriptions.get(subscription) || []).concat(userId)
+  this.reverseSubscriptions.set(subscription, newRevSubscription)
+
+  if (this.reverseSubscriptions.get(subscription)?.length === 1) {
+    this.redisClient.subscribe(subscription, this.redisCallbackHandler);
+  }
+}
+```
+
+<Warning>
+  The reverse subscription pattern is critical for performance. It allows O(1) lookup when broadcasting messages to subscribed users.
+</Warning>
+
+### In-memory order book
+
+The Engine maintains the order book entirely in memory for maximum performance. It periodically snapshots state to disk:
+
+```typescript
+// From services/engine/src/trade/Engine.ts:47
+setInterval(() => {
+  this.saveSnapshot();
+}, 1000 * 3);
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Components" icon="puzzle-piece" href="/architecture/components">
+    Explore each component in detail
+  </Card>
+  
+  <Card title="Order Matching" icon="scale-balanced" href="/architecture/order-matching">
+    Learn how the matching engine works
+  </Card>
+  
+  <Card title="WebSocket Protocol" icon="satellite-dish" href="/architecture/websocket">
+    WebSocket message types and flows
+  </Card>
+  
+  <Card title="Queue System" icon="list" href="/architecture/queue-system">
+    Redis queue implementation details
+  </Card>
+</CardGroup>

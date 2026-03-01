@@ -1,0 +1,242 @@
+---
+title: 'API Overview'
+description: 'Introduction to the Opinix Trade REST API'
+icon: 'book-open'
+---
+
+## Introduction
+
+Welcome to the Opinix Trade API documentation. The Opinix Trade API provides programmatic access to create trading events, place orders, and retrieve market data for real-time opinion trading.
+
+## Base URL
+
+All API requests should be made to:
+
+```
+https://api.opinix.trade
+```
+
+## Authentication
+
+<Warning>
+  Authentication is currently in development. All endpoints will require JWT-based authentication in production.
+</Warning>
+
+Future authentication will use JWT tokens passed in the `Authorization` header:
+
+```bash
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+## Request Format
+
+All requests should be made with the following headers:
+
+<CodeGroup>
+```bash Headers
+Content-Type: application/json
+Accept: application/json
+```
+</CodeGroup>
+
+## Response Format
+
+### Success Response
+
+All successful API responses follow this structure:
+
+<ResponseField name="status" type="boolean" required>
+  Always `true` for successful responses
+</ResponseField>
+
+<ResponseField name="code" type="number" required>
+  HTTP status code (e.g., 200, 201)
+</ResponseField>
+
+<ResponseField name="message" type="string" required>
+  Human-readable success message
+</ResponseField>
+
+<ResponseField name="additional" type="object">
+  Optional additional data returned by the endpoint
+</ResponseField>
+
+#### Example Success Response
+
+```json
+{
+  "status": true,
+  "code": 201,
+  "message": "Event created successfully",
+  "additional": {
+    "eventId": "EVT12345"
+  }
+}
+```
+
+### Error Response
+
+All error responses follow this structure:
+
+<ResponseField name="status" type="boolean" required>
+  Always `false` for error responses
+</ResponseField>
+
+<ResponseField name="code" type="number" required>
+  HTTP error code (400, 401, 404, 422, 500, etc.)
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Error name describing the type of error
+</ResponseField>
+
+<ResponseField name="message" type="string" required>
+  Detailed error message
+</ResponseField>
+
+#### Example Error Response
+
+```json
+{
+  "status": false,
+  "code": 422,
+  "name": "Unprocessable entity",
+  "message": "l1_expected_price: Order price must be a positive integer"
+}
+```
+
+## Error Codes
+
+The API uses standard HTTP status codes:
+
+| Code | Name | Description |
+|------|------|-------------|
+| 400 | Bad Request | Invalid request parameters |
+| 401 | Unauthorized | Authentication required or failed |
+| 403 | Forbidden | Insufficient permissions |
+| 404 | Not Found | Resource not found |
+| 408 | Request Timeout | Request took too long to process |
+| 409 | Conflict | Resource conflict (e.g., duplicate event) |
+| 422 | Unprocessable Entity | Validation error |
+| 429 | Too Many Requests | Rate limit exceeded |
+| 500 | Internal Server Error | Server-side error |
+| 502 | Network Error | Network connectivity issue |
+| 503 | Service Unavailable | Service temporarily unavailable |
+| 504 | Gateway Timeout | Gateway timeout |
+
+## Rate Limiting
+
+<Info>
+  Rate limiting is not currently enforced but will be implemented in production.
+</Info>
+
+## API Endpoints
+
+The API is organized into the following resource groups:
+
+<CardGroup cols={2}>
+  <Card title="Events" icon="calendar" href="/api/events">
+    Create and manage trading events
+  </Card>
+  <Card title="Orders" icon="cart-shopping" href="/api/orders">
+    Place and manage trading orders
+  </Card>
+  <Card title="WebSocket" icon="signal-stream" href="/api/websocket/overview">
+    Real-time market data via WebSocket
+  </Card>
+</CardGroup>
+
+## SDK Support
+
+<Note>
+  Official SDKs are coming soon. Currently, you can use any HTTP client to interact with the API.
+</Note>
+
+### Quick Start Example
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://api.opinix.trade/events/create \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Will Bitcoin reach $100k by 2026?",
+    "description": "Trade on Bitcoin price predictions",
+    "start_date": "2026-01-01T00:00:00Z",
+    "end_date": "2026-12-31T23:59:59Z",
+    "min_bet": 10,
+    "max_bet": 1000,
+    "sot": "crypto",
+    "quantity": 10000
+  }'
+```
+
+```javascript JavaScript
+const response = await fetch('https://api.opinix.trade/events/create', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    title: 'Will Bitcoin reach $100k by 2026?',
+    description: 'Trade on Bitcoin price predictions',
+    start_date: '2026-01-01T00:00:00Z',
+    end_date: '2026-12-31T23:59:59Z',
+    min_bet: 10,
+    max_bet: 1000,
+    sot: 'crypto',
+    quantity: 10000
+  })
+});
+
+const data = await response.json();
+console.log(data);
+```
+
+```typescript TypeScript
+interface CreateEventRequest {
+  title: string;
+  description: string;
+  start_date: string;
+  end_date: string;
+  min_bet: number;
+  max_bet: number;
+  sot: string;
+  quantity: number;
+}
+
+interface ApiResponse<T = any> {
+  status: boolean;
+  code: number;
+  message: string;
+  additional?: T;
+}
+
+const response = await fetch('https://api.opinix.trade/events/create', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    title: 'Will Bitcoin reach $100k by 2026?',
+    description: 'Trade on Bitcoin price predictions',
+    start_date: '2026-01-01T00:00:00Z',
+    end_date: '2026-12-31T23:59:59Z',
+    min_bet: 10,
+    max_bet: 1000,
+    sot: 'crypto',
+    quantity: 10000
+  } as CreateEventRequest)
+});
+
+const data: ApiResponse = await response.json();
+```
+</CodeGroup>
+
+## Need Help?
+
+If you have questions or need assistance:
+
+- Check out the [Events API](/api/events) documentation
+- Explore [Orders API](/api/orders) documentation
+- Learn about [WebSocket API](/api/websocket/overview) for real-time data
+- Review code examples in each endpoint documentation

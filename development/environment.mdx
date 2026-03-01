@@ -1,0 +1,376 @@
+---
+title: 'Environment Configuration'
+description: 'Complete guide to configuring environment variables for all services'
+icon: 'gear'
+---
+
+## Overview
+
+Opiinix Trade requires environment variables to be configured for multiple workspaces. Each service has its own `.env.example` file that should be copied and configured.
+
+<Warning>
+  Never commit `.env` files to version control. They contain sensitive information like API keys and database credentials.
+</Warning>
+
+## Quick Setup
+
+Copy all example environment files:
+
+```bash
+# Database
+cp packages/db/.env.example packages/db/.env
+
+# Client
+cp apps/client/.env.example apps/client/.env
+
+# Order Queue
+cp packages/order-queue/.env.example packages/order-queue/.env
+
+# WebSocket Service
+cp services/wss/.env.example services/wss/.env
+```
+
+## Database Configuration
+
+<Tabs>
+  <Tab title="packages/db/.env">
+    Configure the PostgreSQL database connection:
+
+    ```bash
+    DATABASE_URL="postgresql://dev:dev@localhost:5432/repo?schema=public"
+    ```
+
+    <ParamField path="DATABASE_URL" type="string" required>
+      PostgreSQL connection string with format:
+      `postgresql://[user]:[password]@[host]:[port]/[database]?schema=[schema]`
+    </ParamField>
+
+    ### Connection String Components
+
+    | Component | Development Value | Description |
+    |-----------|------------------|-------------|
+    | User | `dev` | Database username |
+    | Password | `dev` | Database password |
+    | Host | `localhost` | Database host |
+    | Port | `5432` | PostgreSQL port |
+    | Database | `repo` | Database name |
+    | Schema | `public` | Schema name |
+
+    <Note>
+      These values match the `docker-compose.yml` configuration for local development.
+    </Note>
+  </Tab>
+
+  <Tab title="Production">
+    For production, use a secure connection string:
+
+    ```bash
+    DATABASE_URL="postgresql://user:password@production-host:5432/opinix?schema=public&sslmode=require"
+    ```
+
+    <Tip>
+      Always use SSL in production by adding `sslmode=require` to the connection string.
+    </Tip>
+  </Tab>
+</Tabs>
+
+## Client Configuration
+
+<Tabs>
+  <Tab title="apps/client/.env">
+    Configure the Next.js frontend application:
+
+    ```bash
+    # NextAuth Configuration
+    NEXTAUTH_URL="http://localhost:3000"
+    NEXTAUTH_SECRET="your-secret-key-here"
+
+    # Twilio SMS Configuration
+    TWILIO_ACCOUNT_SID="your-twilio-account-sid"
+    TWILIO_AUTH_TOKEN="your-twilio-auth-token"
+    TWILIO_NUMBER="+1234567890"
+    ```
+
+    ### Environment Variables
+
+    <ParamField path="NEXTAUTH_URL" type="string" required>
+      The canonical URL of your site. Used for callbacks and redirects.
+      
+      - **Development:** `http://localhost:3000`
+      - **Production:** Your production domain (e.g., `https://opinix.trade`)
+    </ParamField>
+
+    <ParamField path="NEXTAUTH_SECRET" type="string" required>
+      Secret key for NextAuth.js session encryption. Generate with:
+      ```bash
+      openssl rand -base64 32
+      ```
+    </ParamField>
+
+    <ParamField path="TWILIO_ACCOUNT_SID" type="string" required>
+      Your Twilio Account SID for SMS authentication. Get from [Twilio Console](https://console.twilio.com).
+    </ParamField>
+
+    <ParamField path="TWILIO_AUTH_TOKEN" type="string" required>
+      Your Twilio Auth Token for API authentication.
+    </ParamField>
+
+    <ParamField path="TWILIO_NUMBER" type="string" required>
+      Your Twilio phone number with country code (e.g., `+1234567890`).
+    </ParamField>
+  </Tab>
+
+  <Tab title="Generate NEXTAUTH_SECRET">
+    Generate a secure secret for NextAuth:
+
+    <CodeGroup>
+    ```bash OpenSSL
+    openssl rand -base64 32
+    ```
+
+    ```bash Node.js
+    node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+    ```
+
+    ```bash Online
+    # Visit https://generate-secret.vercel.app/32
+    ```
+    </CodeGroup>
+  </Tab>
+</Tabs>
+
+## Redis Configuration
+
+<Tabs>
+  <Tab title="packages/order-queue/.env">
+    Configure the Redis connection for the order queue:
+
+    ```bash
+    REDIS_URI="redis://localhost:6379"
+    ```
+
+    <ParamField path="REDIS_URI" type="string" required>
+      Redis connection URI with format: `redis://[host]:[port]`
+      
+      - **Development:** `redis://localhost:6379`
+      - **Production:** Your Redis server URL (with authentication if required)
+    </ParamField>
+
+    ### Production Redis
+
+    For production with authentication:
+
+    ```bash
+    REDIS_URI="redis://username:password@production-host:6379"
+    ```
+
+    Or with TLS:
+
+    ```bash
+    REDIS_URI="rediss://username:password@production-host:6380"
+    ```
+
+    <Info>
+      The `rediss://` protocol enables TLS encryption for Redis connections.
+    </Info>
+  </Tab>
+</Tabs>
+
+## WebSocket Service Configuration
+
+<Tabs>
+  <Tab title="services/wss/.env">
+    The WebSocket service currently has an empty `.env.example` but may require:
+
+    ```bash
+    # WebSocket Server Port
+    PORT="8080"
+
+    # Redis for pub/sub
+    REDIS_URI="redis://localhost:6379"
+
+    # CORS origins
+    ALLOWED_ORIGINS="http://localhost:3000"
+    ```
+
+    <Note>
+      Check the WebSocket service source code for any additional required environment variables.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Prisma Configuration
+
+After configuring the database URL, generate the Prisma client:
+
+<Steps>
+  <Step title="Generate Prisma Client">
+    ```bash
+    cd packages/db
+    npx prisma generate
+    ```
+  </Step>
+
+  <Step title="Run Migrations">
+    Apply database migrations:
+    ```bash
+    npx prisma migrate dev
+    ```
+  </Step>
+
+  <Step title="Seed Database (Optional)">
+    If a seed script exists:
+    ```bash
+    npx prisma db seed
+    ```
+  </Step>
+</Steps>
+
+## Docker Environment Variables
+
+When building with Docker, pass environment variables:
+
+```bash
+docker build \
+  --build-arg DATABASE_URL="postgresql://user:pass@host:5432/db" \
+  -t opinix-trade .
+```
+
+Or use a `.env` file with Docker Compose:
+
+```yaml docker-compose.yml
+services:
+  app:
+    build:
+      context: .
+      args:
+        - DATABASE_URL=${DATABASE_URL}
+    env_file:
+      - .env
+```
+
+## Verification
+
+Verify your environment configuration:
+
+<Tabs>
+  <Tab title="Database">
+    Test database connection:
+    ```bash
+    cd packages/db
+    npx prisma db pull
+    ```
+
+    <Check>If successful, your database connection is working!</Check>
+  </Tab>
+
+  <Tab title="Redis">
+    Test Redis connection:
+    ```bash
+    redis-cli ping
+    ```
+
+    Expected output:
+    ```
+    PONG
+    ```
+  </Tab>
+
+  <Tab title="Application">
+    Start the development server:
+    ```bash
+    npm run dev
+    ```
+
+    Check that all services start without errors.
+  </Tab>
+</Tabs>
+
+## Environment Variables Reference
+
+<AccordionGroup>
+  <Accordion title="Complete Variable List">
+    | Variable | Service | Required | Description |
+    |----------|---------|----------|-------------|
+    | `DATABASE_URL` | db | Yes | PostgreSQL connection string |
+    | `NEXTAUTH_URL` | client | Yes | NextAuth canonical URL |
+    | `NEXTAUTH_SECRET` | client | Yes | NextAuth session secret |
+    | `TWILIO_ACCOUNT_SID` | client | Yes | Twilio account identifier |
+    | `TWILIO_AUTH_TOKEN` | client | Yes | Twilio authentication token |
+    | `TWILIO_NUMBER` | client | Yes | Twilio phone number |
+    | `REDIS_URI` | order-queue | Yes | Redis connection URI |
+  </Accordion>
+
+  <Accordion title="Security Best Practices">
+    <Warning>
+      Follow these security guidelines:
+    </Warning>
+
+    1. **Never commit** `.env` files to Git
+    2. **Use strong secrets** - Generate with `openssl rand -base64 32`
+    3. **Rotate secrets regularly** in production
+    4. **Use different values** for development and production
+    5. **Enable SSL/TLS** for production databases and Redis
+    6. **Restrict database access** to specific IP addresses
+    7. **Use environment-specific credentials**
+  </Accordion>
+</AccordionGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Database Connection Errors">
+    **Error:** `Can't reach database server`
+
+    **Solutions:**
+    1. Ensure Docker containers are running: `docker-compose ps`
+    2. Check DATABASE_URL format
+    3. Verify PostgreSQL is listening on port 5432: `lsof -i :5432`
+    4. Restart Docker: `docker-compose restart timescaledb`
+  </Accordion>
+
+  <Accordion title="Redis Connection Errors">
+    **Error:** `Error: connect ECONNREFUSED 127.0.0.1:6379`
+
+    **Solutions:**
+    1. Ensure Redis is running: `docker-compose ps redis`
+    2. Test connection: `redis-cli ping`
+    3. Check REDIS_URI in your `.env` files
+    4. Restart Redis: `docker-compose restart redis`
+  </Accordion>
+
+  <Accordion title="Prisma Errors">
+    **Error:** `Prisma schema file not found`
+
+    **Solutions:**
+    1. Navigate to correct directory: `cd packages/db`
+    2. Generate Prisma client: `npx prisma generate`
+    3. Run migrations: `npx prisma migrate dev`
+  </Accordion>
+
+  <Accordion title="NextAuth Errors">
+    **Error:** `[next-auth][error][MISSING_NEXTAUTH_SECRET]`
+
+    **Solutions:**
+    1. Ensure `NEXTAUTH_SECRET` is set in `apps/client/.env`
+    2. Generate a new secret: `openssl rand -base64 32`
+    3. Restart the Next.js development server
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Docker Setup" icon="docker" href="/development/docker">
+    Learn about Docker configuration
+  </Card>
+  <Card title="Development Setup" icon="code" href="/development/setup">
+    Return to setup guide
+  </Card>
+  <Card title="Deployment" icon="rocket" href="/development/deployment">
+    Deploy to production
+  </Card>
+  <Card title="Monitoring" icon="chart-line" href="/development/monitoring">
+    Set up monitoring
+  </Card>
+</CardGroup>

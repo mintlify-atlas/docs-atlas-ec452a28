@@ -1,0 +1,335 @@
+---
+title: 'Development Setup'
+description: 'Complete guide to setting up Opinix Trade development environment'
+icon: 'code'
+---
+
+## Prerequisites
+
+Before you begin, ensure you have the following installed:
+
+<CardGroup cols={2}>
+  <Card title="Node.js" icon="node-js">
+    Version 18 or higher required
+  </Card>
+  <Card title="npm" icon="box">
+    Version 10.9.0 or higher
+  </Card>
+  <Card title="Docker" icon="docker">
+    For running PostgreSQL and Redis
+  </Card>
+  <Card title="Git" icon="git">
+    For version control
+  </Card>
+</CardGroup>
+
+## Quick Start
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the Opinix Trade repository to your local machine:
+
+    ```bash
+    git clone https://github.com/Praashh/opinix-trade.git
+    cd opinix-trade
+    ```
+  </Step>
+
+  <Step title="Start infrastructure services">
+    Start PostgreSQL (TimescaleDB) and Redis using Docker Compose:
+
+    ```bash
+    docker-compose up -d
+    ```
+
+    This starts:
+    - **TimescaleDB** on port `5432` (PostgreSQL)
+    - **Redis** on port `6379`
+  </Step>
+
+  <Step title="Install dependencies">
+    Install all dependencies for the monorepo:
+
+    <CodeGroup>
+    ```bash npm
+    npm install
+    ```
+
+    ```bash yarn
+    yarn install
+    ```
+
+    ```bash pnpm
+    pnpm install
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Configure environment variables">
+    Set up environment variables for each workspace. See the [Environment Configuration](/development/environment) page for details.
+
+    <Accordion title="Quick environment setup">
+      ```bash
+      # Database
+      cp packages/db/.env.example packages/db/.env
+      
+      # Client
+      cp apps/client/.env.example apps/client/.env
+      
+      # Order Queue
+      cp packages/order-queue/.env.example packages/order-queue/.env
+      
+      # WebSocket Service
+      cp services/wss/.env.example services/wss/.env
+      ```
+    </Accordion>
+  </Step>
+
+  <Step title="Generate Prisma client">
+    Generate the Prisma client for database access:
+
+    ```bash
+    cd packages/db
+    npx prisma generate
+    cd ../..
+    ```
+  </Step>
+
+  <Step title="Run database migrations">
+    Apply database migrations:
+
+    ```bash
+    cd packages/db
+    npx prisma migrate dev
+    cd ../..
+    ```
+  </Step>
+
+  <Step title="Build the project">
+    Build all packages and applications:
+
+    <CodeGroup>
+    ```bash Turborepo
+    npm run build
+    ```
+
+    ```bash Individual apps
+    # Client (Next.js)
+    cd apps/client && npm run build
+    
+    # Server (Express)
+    cd apps/server && npm run build
+    
+    # Engine service
+    cd services/engine && npm run build
+    
+    # WebSocket service
+    cd services/wss && npm run build
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Start development servers">
+    Start all services in development mode:
+
+    ```bash
+    npm run dev
+    ```
+
+    This starts all workspaces concurrently using Turbo.
+  </Step>
+</Steps>
+
+<Check>Your development environment is now ready!</Check>
+
+## Monorepo Structure
+
+Opiinix Trade uses a **Turborepo** monorepo architecture:
+
+```
+opiinix-trade/
+├── apps/
+│   ├── client/          # Next.js frontend application
+│   └── server/          # Express backend API
+├── packages/
+│   ├── db/              # Prisma database schema and client
+│   ├── order-queue/     # Redis-based order queue
+│   ├── types/           # Shared TypeScript types
+│   ├── zod/             # Zod validation schemas
+│   └── logger/          # Shared logging utility
+├── services/
+│   ├── engine/          # Order matching engine
+│   └── wss/             # WebSocket server
+├── docker-compose.yml   # Infrastructure services
+├── turbo.json          # Turborepo configuration
+└── package.json        # Root package.json
+```
+
+## Workspaces
+
+<AccordionGroup>
+  <Accordion title="apps/client - Next.js Frontend">
+    The client application built with Next.js 14, featuring:
+    - Server-side rendering
+    - NextAuth.js for authentication
+    - Radix UI components
+    - TanStack Query for data fetching
+    - Real-time WebSocket connections
+
+    **Scripts:**
+    - `npm run dev` - Start development server on port 3000
+    - `npm run build` - Build for production
+    - `npm run start` - Start production server
+    - `npm run lint` - Lint code
+  </Accordion>
+
+  <Accordion title="apps/server - Express API">
+    The backend API server built with Express, handling:
+    - Order placement and management
+    - User authentication (JWT)
+    - Event management
+    - Portfolio tracking
+
+    **Scripts:**
+    - `npm run dev` - Build and start server
+    - `npm run build` - Build with esbuild
+    - `npm run start` - Start production server
+  </Accordion>
+
+  <Accordion title="packages/db - Database Layer">
+    Prisma-based database package providing:
+    - PostgreSQL schema definitions
+    - Type-safe database client
+    - Migration management
+
+    **Scripts:**
+    - `npm run build` - Generate Prisma client
+  </Accordion>
+
+  <Accordion title="packages/order-queue - Order Queue">
+    Redis-based queue for asynchronous order processing:
+    - Order enqueueing
+    - Worker management
+    - Queue monitoring
+
+    **Scripts:**
+    - `npm run dev` - Start with nodemon
+    - `npm run start` - Start worker
+  </Accordion>
+
+  <Accordion title="services/engine - Matching Engine">
+    The core order matching engine:
+    - Order book management
+    - Price-time priority matching
+    - Real-time order execution
+
+    **Scripts:**
+    - `npm run dev` - Build and start
+    - `npm run build` - Build with esbuild
+  </Accordion>
+
+  <Accordion title="services/wss - WebSocket Server">
+    Real-time WebSocket server for:
+    - Order book updates
+    - Live price streaming
+    - Event notifications
+
+    **Scripts:**
+    - `npm run dev` - Build and start
+    - `npm run build` - Build with esbuild
+  </Accordion>
+</AccordionGroup>
+
+## Available Scripts
+
+Run these commands from the root directory:
+
+<CodeGroup>
+```bash Development
+# Start all services in development mode
+npm run dev
+
+# Start specific services
+cd apps/client && npm run dev
+cd apps/server && npm run dev
+```
+
+```bash Build
+# Build all packages and apps
+npm run build
+
+# Build specific workspace
+cd apps/client && npm run build
+```
+
+```bash Production
+# Start client in production
+npm run start:client
+
+# Start server in production
+npm run start:server
+```
+
+```bash Code Quality
+# Lint all packages
+npm run lint
+
+# Format code
+npm run format
+```
+</CodeGroup>
+
+## Turborepo Configuration
+
+The project uses Turborepo for efficient monorepo management. Key configuration from `turbo.json`:
+
+```json
+{
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "dependsOn": ["^lint"]
+    }
+  }
+}
+```
+
+<Info>
+  Turborepo automatically handles task dependencies and caching for optimal build performance.
+</Info>
+
+## Port Configuration
+
+Default ports used in development:
+
+| Service | Port | Description |
+|---------|------|-------------|
+| Client (Next.js) | 3000 | Frontend application |
+| Server (Express) | 3001 | Backend API |
+| PostgreSQL | 5432 | Database |
+| Redis | 6379 | Cache & Queue |
+| WebSocket | 8080 | Real-time updates |
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Environment Setup" icon="gear" href="/development/environment">
+    Configure environment variables
+  </Card>
+  <Card title="Docker Setup" icon="docker" href="/development/docker">
+    Learn about Docker configuration
+  </Card>
+  <Card title="Contributing" icon="code-pull-request" href="/development/contributing">
+    Start contributing to the project
+  </Card>
+  <Card title="API Reference" icon="book" href="/api/overview">
+    Explore API documentation
+  </Card>
+</CardGroup>
